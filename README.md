@@ -98,6 +98,10 @@ target, flat by 15:15. Key value (0.5-4) and ATR period (5-30) tuned on
 - Source: [technovusin/nifty50-historical-data](https://github.com/technovusin/nifty50-historical-data)
   (MIT), NIFTY 50 **spot index** 1-minute OHLC from 3 Apr 2017 to 18 Dec 2026,
   resampled to 5-minute bars. 2,396 full sessions, no gaps found.
+- Checked against NSE's official daily high/low/open for all 2,403 sessions
+  and against an independent minute dataset: exact from 2024, within a point
+  on almost all earlier days, a few bad ticks; verdicts unchanged. See
+  [docs/data_validation.md](docs/data_validation.md).
 - It is the index, not futures. Futures track the index intraday with a small,
   slowly moving premium, so breakout timing and point moves are close, but the
   futures' own wicks and opening gaps can differ slightly.
