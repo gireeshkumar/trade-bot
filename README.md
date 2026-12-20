@@ -21,6 +21,7 @@ credentials are used.**
 | `backtest/metrics.py` | Profit factor, win rate, drawdown, Sharpe, by-year table |
 | `backtest/options_estimate.py` | Rough re-pricing of trades as ATM option buys |
 | `backtest/run.py` | Runs the whole study and writes `docs/backtest_results.md` |
+| `backtest/ut_only.py` | UT Bot on its own (stop-and-reverse, 5 and 15 min), writes `docs/ut_bot_results.md` |
 | `tests/` | Unit tests (`pytest`) |
 
 ## Run it
@@ -69,6 +70,28 @@ What the numbers say:
    about half the move and pays theta. Re-pricing the same trades with delta
    0.5 and 35 points/day theta gives PF about 0.4. A real options backtest
    would need historical option prices, which this repo does not have.
+
+## UT Bot on its own: NO-GO
+
+Long on UT Buy, short on UT Sell (stop-and-reverse), no ORB, VWAP, stop or
+target, flat by 15:15. Key value (0.5-4) and ATR period (5-30) tuned on
+2017-2022 only, on 5-minute and 15-minute bars. Full tables:
+[docs/ut_bot_results.md](docs/ut_bot_results.md).
+
+| Out-of-sample 2023-26, current Dhan costs | trades | win rate | net PF | PF at zero cost |
+|---|---|---|---|---|
+| 5 min, default key 1 / ATR 10 | 8,335 | 23.1% | 0.38 | |
+| 15 min, default key 1 / ATR 10 | 2,503 | 32.6% | 0.63 | |
+| 5 min, in-sample best key 4 / ATR 14 | 1,203 | 39.8% | 0.74 | 1.14 |
+| 15 min, in-sample best key 3 / ATR 10 | 661 | 43.0% | **0.83** | 1.23 |
+
+- Unlike the ORB version, UT Bot alone does show a small edge before costs:
+  50 of 60 settings were above PF 1 out-of-sample at zero cost. Wider keys
+  (3-4) and 15-minute bars work best, because they trade less.
+- Costs wipe it out. No setting reached net PF 1 out-of-sample (0 of 60).
+  The best one makes about 8 index points per trade before costs, against
+  13-15 points of charges per futures round trip. With the pre-April 0.02% STT it
+  would be roughly break-even (PF 0.98).
 
 ## Data and its limits
 
