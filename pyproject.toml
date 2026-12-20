@@ -1,0 +1,19 @@
+[project]
+name = "tradebot"
+version = "0.1.0"
+description = "Nifty intraday ORB + VWAP + UT Bot strategy: shared rules, backtest and (dry-run) Dhan bot"
+requires-python = ">=3.11"
+dependencies = ["pandas>=2.0", "numpy>=1.24"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["tradebot*", "backtest*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

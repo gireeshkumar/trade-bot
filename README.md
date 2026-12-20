@@ -1,0 +1,98 @@
+# trade-bot
+
+Automated Nifty intraday trading research for Dhan. Strategy under test:
+Opening Range Breakout (09:15-09:30) + VWAP filter + UT Bot trend filter,
+stop 1.5x ATR(14), target 1.5x stop, max 2 entries a day, Rs 3,000 daily loss
+cap, flat by 15:15 IST. Ported from the TradingView Pine script
+"Nifty ORB + VWAP + UT (backtest)".
+
+**No orders are placed by anything in this repo's backtest. No broker
+credentials are used.**
+
+## Layout
+
+| Path | What |
+|---|---|
+| `tradebot/indicators.py` | ATR (Wilder RMA, like `ta.atr`), daily VWAP of hlc3, UT Bot trailing stop |
+| `tradebot/strategy.py` | `StrategyParams` (mirrors the Pine inputs) and `compute_signals(df, params)`; shared with the live/dry-run bot |
+| `backtest/data.py` | Downloads Nifty 50 1-minute data and builds 5-minute bars |
+| `backtest/costs.py` | Dhan futures charges (brokerage, STT, exchange, SEBI, stamp, GST) and slippage |
+| `backtest/engine.py` | Bar-by-bar simulator with the Pine risk rules |
+| `backtest/metrics.py` | Profit factor, win rate, drawdown, Sharpe, by-year table |
+| `backtest/options_estimate.py` | Rough re-pricing of trades as ATM option buys |
+| `backtest/run.py` | Runs the whole study and writes `docs/backtest_results.md` |
+| `tests/` | Unit tests (`pytest`) |
+
+## Run it
+
+```sh
+pip install -e .[dev]
+pytest
+python -m backtest.run          # first run clones the data into data/ (~60 MB), ~2 min
+```
+
+## Backtest verdict: NO-GO
+
+Out-of-sample (2023-01 to 2026-12), Pine defaults, current Dhan futures costs, 1 lot (65):
+
+| | value |
+|---|---|
+| Trades | 1,303 (about 330 a year) |
+| Win rate | 35.1% |
+| Profit factor, net of costs | **0.47** (bar was > 1.3) |
+| Profit factor before charges (slippage only) | 0.92 |
+| Profit factor with zero costs and zero slippage | 1.01 |
+| Net P&L | -Rs 12.7 lakh |
+| Max drawdown | -Rs 12.8 lakh (6x the Rs 2 lakh capital in the Pine) |
+
+Full tables: [docs/backtest_results.md](docs/backtest_results.md).
+
+What the numbers say:
+
+1. **There is no edge before costs.** With zero costs the rules break even
+   (PF 1.01-1.03) over 2017-2026. Every year from 2017 to 2026 except 2022
+   is below PF 1 even before brokerage and taxes (1 pt slippage only).
+2. **Costs make it much worse.** Since STT on futures went to 0.05% (1 Apr
+   2026), a Nifty futures round trip costs about Rs 1,000, roughly 13-15 index
+   points, against an average stop of 35 points. That is about 40% of the
+   risk per trade. With the old 0.02% STT it is still PF 0.64.
+3. **Tuning does not rescue it.** A 432-combination sweep on 2017-2022 only
+   (UT key, fresh UT signal, OR width filter, stop multiple, reward:risk,
+   entry cut-off) found **no** combination with net PF above 1. The best
+   (PF 0.99 in-sample: fresh UT signal, 2x ATR stop, 3R target, entries only
+   until 11:00) fell to **PF 0.64 out-of-sample**.
+4. **The VWAP filter barely matters.** On 2026 data (the only year with
+   volume), real-volume VWAP and an equal-weight proxy gave identical trades:
+   a close above the opening-range high is almost always above VWAP anyway.
+5. **Options would likely be worse, not better.** Option charges are far
+   lower (about Rs 70 vs Rs 870 a round trip), but an ATM buy captures only
+   about half the move and pays theta. Re-pricing the same trades with delta
+   0.5 and 35 points/day theta gives PF about 0.4. A real options backtest
+   would need historical option prices, which this repo does not have.
+
+## Data and its limits
+
+- Source: [technovusin/nifty50-historical-data](https://github.com/technovusin/nifty50-historical-data)
+  (MIT), NIFTY 50 **spot index** 1-minute OHLC from 3 Apr 2017 to 18 Dec 2026,
+  resampled to 5-minute bars. 2,396 full sessions, no gaps found.
+- It is the index, not futures. Futures track the index intraday with a small,
+  slowly moving premium, so breakout timing and point moves are close, but the
+  futures' own wicks and opening gaps can differ slightly.
+- The index has no volume before 2026, so VWAP uses equal weights for those
+  years (TradingView's `ta.vwap` would be blank on the index and take no trades,
+  which is why the Pine says to use NIFTY1!). The 2026 check above shows this
+  does not change the trades.
+- Costs at December 2026 rates are applied to every year, since the question is
+  whether it works going forward. Quantity is fixed at today's lot of 65.
+- Slippage 1 point per market or stop fill; target fills at the limit price.
+  If a bar touches both stop and target, the stop is assumed first (this never
+  happened on a trade in this data).
+
+## Differences from the Pine script
+
+- Stop and target are active from the entry bar (a live bot places them with
+  the entry); TradingView arms `strategy.exit` one bar later.
+- Square-off at the open of the 15:15 bar (flat by 15:15), about 5 minutes
+  earlier than the Pine.
+- The daily loss cap counts realised net P&L plus open mark-to-market at each
+  bar close, and closes at the next open, similar to `strategy.risk.max_intraday_loss`.
