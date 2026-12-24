@@ -288,3 +288,21 @@ def simulate_ladder(m: Market, p: Params = LADDER, c: OptionCosts = COSTS, start
     from dataclasses import replace
     t = pd.concat([simulate(m, replace(p, entry=e), c, start, end).assign(tranche=e) for e in entries])
     return t.sort_values(["exit_date", "entry_date"], ignore_index=True)
+
+
+# Second design, fixed before looking at any index other than Nifty. Picked with BOTH Nifty
+# periods visible (the ladder above failed on 2023+), so Nifty 2023+ is not a clean test of it;
+# the other indices are. Sold at the close one session before weekly expiry, held to settlement.
+EVE = Params(entry=1, exit=0, k=1.0, wing=2.0, side="ut75")
+
+
+def load_other(symbol: str, nifty: Market) -> Market:
+    """Weekly options of another NSE index, with Nifty's trend signal and Nifty's notional."""
+    from .options_data import OTHER_DIR
+    opt = pd.concat([pd.read_parquet(f) for f in sorted(OTHER_DIR.glob("*.parquet"))], ignore_index=True)
+    opt = opt[opt["symbol"] == symbol]
+    idx = opt.groupby("date")["spot"].first().rename("nifty_close").to_frame()
+    sessions = pd.DatetimeIndex(sorted(opt["date"].unique()))
+    m = Market(opt, idx, daily_signals(load_1min(RAW_DIR), sessions))
+    m.ref = nifty.ref
+    return m

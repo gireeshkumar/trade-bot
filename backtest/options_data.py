@@ -53,18 +53,18 @@ def fo_url(d: pd.Timestamp) -> str:
     return f"{BASE}/historical/DERIVATIVES/{d:%Y}/{m}/fo{d:%d}{m}{d:%Y}bhav.csv.zip"
 
 
-def parse_fo(raw: bytes, d: pd.Timestamp) -> pd.DataFrame:
+def parse_fo(raw: bytes, d: pd.Timestamp, symbol: str = "NIFTY") -> pd.DataFrame:
     z = zipfile.ZipFile(io.BytesIO(raw))
     f = pd.read_csv(z.open(z.namelist()[0]), low_memory=False)
     f.columns = [c.strip() for c in f.columns]
     if "TckrSymb" in f.columns:
-        f = f[(f.TckrSymb == "NIFTY") & f.FinInstrmTp.isin(["IDO", "IDF"])]
+        f = f[(f.TckrSymb == symbol) & f.FinInstrmTp.isin(["IDO", "IDF"])]
         out = pd.DataFrame({
             "expiry": pd.to_datetime(f.XpryDt), "strike": f.StrkPric.fillna(0), "type": f.OptnTp.fillna("XX"),
             "open": f.OpnPric, "high": f.HghPric, "low": f.LwPric, "close": f.ClsPric, "settle": f.SttlmPric,
             "oi": f.OpnIntrst, "contracts": f.TtlTradgVol})
     else:
-        f = f[(f.SYMBOL.str.strip() == "NIFTY") & f.INSTRUMENT.str.strip().isin(["OPTIDX", "FUTIDX"])]
+        f = f[(f.SYMBOL.str.strip() == symbol) & f.INSTRUMENT.str.strip().isin(["OPTIDX", "FUTIDX"])]
         out = pd.DataFrame({
             "expiry": pd.to_datetime(f.EXPIRY_DT, format="%d-%b-%Y"), "strike": f.STRIKE_PR, "type": f.OPTION_TYP,
             "open": f.OPEN, "high": f.HIGH, "low": f.LOW, "close": f.CLOSE, "settle": f.SETTLE_PR,
@@ -87,6 +87,44 @@ def fetch_day(d: pd.Timestamp) -> str:
     parse_fo(raw, d).to_parquet(f_opt)
     f_idx.write_bytes(idx)
     return "ok"
+
+
+# Other NSE indices that had weekly options until November 2024: a test set that played
+# no part in choosing any Nifty rule. {symbol: (name in NSE's index file, first weekly expiries)}
+OTHERS = {"BANKNIFTY": ("NIFTY BANK", "2016-06-01"),
+          "FINNIFTY": ("NIFTY FINANCIAL SERVICES", "2021-02-01"),
+          "MIDCPNIFTY": ("NIFTY MIDCAP SELECT", "2022-02-01")}
+OTHERS_END = pd.Timestamp("2024-11-30")
+OTHER_DIR = DATA_DIR / "nse_fo_other"
+
+
+def fetch_day_others(d: pd.Timestamp) -> str:
+    done = OTHER_DIR / f"{d:%Y%m%d}.parquet"
+    if done.exists():
+        return "cached"
+    raw = _get(fo_url(d))
+    idx = _get(f"{BASE}/indices/ind_close_all_{d:%d%m%Y}.csv") if raw else None
+    if raw is None or idx is None:
+        return "none"
+    i = pd.read_csv(io.BytesIO(idx))
+    i.columns = [c.strip() for c in i.columns]
+    spot = pd.to_numeric(i.set_index(i["Index Name"].str.strip().str.upper())["Closing Index Value"], errors="coerce")
+    out = []
+    for sym, (name, start) in OTHERS.items():
+        if d < pd.Timestamp(start):
+            continue
+        p = parse_fo(raw, d, sym)
+        p = p[(p.type != "XX") & ((p.expiry - d).dt.days <= 45) & (p.contracts > 0)]
+        out.append(p.assign(symbol=sym, spot=spot.get(name, float("nan"))))
+    pd.concat(out, ignore_index=True).to_parquet(done)
+    return "ok"
+
+
+def fetch_others(start: str = "2016-06-01", end: str | None = None) -> None:
+    OTHER_DIR.mkdir(parents=True, exist_ok=True)
+    days = pd.bdate_range(start, end or OTHERS_END)
+    with ThreadPoolExecutor(5) as ex:
+        print(pd.Series(list(ex.map(fetch_day_others, days))).value_counts().to_dict())
 
 
 def _index_row(f: Path) -> dict:
