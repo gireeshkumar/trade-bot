@@ -57,3 +57,15 @@ def test_gate_blocks_cheap_premium():
     m = market(20000.0)
     m.sig["rv"] = 0.05
     assert pick_legs(m, D[1], D[2], Params(1, 0, 1.0, 2.0, "ut75", gate=1.0)) is None
+
+
+def test_ladder_with_no_trades_is_empty():
+    from backtest.option_selling import PUT_LADDER, simulate_ladder
+    assert simulate_ladder(market(20000.0), PUT_LADDER).empty
+
+
+def test_normal_option_value_limits():
+    from backtest.option_selling_review import _normal_option
+    assert _normal_option(0.0, 100.0) == pytest.approx(39.894, abs=1e-3)   # ATM: sd / sqrt(2 pi)
+    assert _normal_option(-50.0, 0.0) == 50.0                              # no time left: intrinsic
+    assert _normal_option(500.0, 100.0) < 0.01

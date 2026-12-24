@@ -137,3 +137,10 @@ python -m backtest.option_selling_report  # first run also downloads three other
 Result: the expiry-eve trend spread made PF 1.51 after costs on Nifty (410 trades), 1.30 on Bank,
 Fin and Midcap Nifty, but only 1.03 on their days that did not overlap a Nifty trade. Worth paper
 trading, not yet proven.
+
+### Deep review (24 Dec 2026)
+
+`python -m backtest.option_selling_review` writes [docs/option_selling_review.md](docs/option_selling_review.md).
+Stops, a volatility filter, a trend-agreement filter and other strikes did not beat the expiry-eve
+rules on both Nifty and the other indices. A monthly put-spread ladder is nearly uncorrelated with
+it (0.09) and lifts the combined Sharpe from about 1.0 to about 1.5 in the backtest.

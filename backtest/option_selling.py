@@ -282,11 +282,20 @@ LADDER_ENTRIES = (22, 17, 12)
 LADDER = Params(entry=22, exit=5, k=1.0, wing=1.0, side="ut75", stop=3.0, monthly=True)
 
 
+# Monthly put-spread ladder. The put side was picked after the trend version failed on 2023+,
+# so Bank Nifty monthlies (2016-2024) are its only untouched check.
+PUT_LADDER = Params(entry=22, exit=5, k=1.0, wing=1.0, side="put", stop=3.0, monthly=True)
+
+
 def simulate_ladder(m: Market, p: Params = LADDER, c: OptionCosts = COSTS, start=None, end=None,
                     entries=LADDER_ENTRIES) -> pd.DataFrame:
     """One independent spread per entry day, all in the same monthly expiry."""
     from dataclasses import replace
-    t = pd.concat([simulate(m, replace(p, entry=e), c, start, end).assign(tranche=e) for e in entries])
+    parts = [simulate(m, replace(p, entry=e), c, start, end).assign(tranche=e) for e in entries]
+    parts = [x for x in parts if len(x)]
+    if not parts:
+        return pd.DataFrame()
+    t = pd.concat(parts)
     return t.sort_values(["exit_date", "entry_date"], ignore_index=True)
 
 
