@@ -123,3 +123,17 @@ target, flat by 15:15. Key value (0.5-4) and ATR period (5-30) tuned on
   earlier than the Pine.
 - The daily loss cap counts realised net P&L plus open mark-to-market at each
   bar close, and closes at the next open, similar to `strategy.risk.max_intraday_loss`.
+
+## Option selling study (Dec 2026)
+
+Real NIFTY option prices from NSE's daily F&O files, 2019 to 2026. Full tables:
+[docs/option_selling_results.md](docs/option_selling_results.md).
+
+```sh
+python -m backtest.options_data           # downloads NSE files into data/, about 10 minutes
+python -m backtest.option_selling_report  # first run also downloads three other indices, about 15 minutes
+```
+
+Result: the expiry-eve trend spread made PF 1.51 after costs on Nifty (410 trades), 1.30 on Bank,
+Fin and Midcap Nifty, but only 1.03 on their days that did not overlap a Nifty trade. Worth paper
+trading, not yet proven.
