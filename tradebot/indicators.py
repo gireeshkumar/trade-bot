@@ -75,3 +75,20 @@ def ut_bot_stop(close: pd.Series, atr_series: pd.Series, key: float) -> pd.Serie
         else:
             out[i] = c[i] + nl
     return pd.Series(out, index=close.index)
+
+
+def session_bars(mins: pd.DataFrame, minutes: int) -> pd.DataFrame:
+    """N-minute candles that restart at 09:15 every day (as TradingView draws them), indexed by
+    candle CLOSE time. 75 minutes gives 10:30, 11:45, 13:00, 14:15 and 15:30.
+
+    A plain `resample("75min")` must not be used: a day is not a whole number of 75-minute
+    steps, so its candle boundaries slide by 15 minutes from one day to the next.
+    """
+    t = mins.index
+    since_open = (t.hour * 60 + t.minute) - (9 * 60 + 15)
+    d = mins[(since_open >= 0) & (since_open < 375)]
+    since_open = since_open[(since_open >= 0) & (since_open < 375)]
+    close_time = d.index.normalize() + pd.to_timedelta(9 * 60 + 15 + (since_open // minutes + 1) * minutes, unit="min")
+    close_time = close_time.where(close_time <= d.index.normalize() + pd.Timedelta(hours=15, minutes=30),
+                                  d.index.normalize() + pd.Timedelta(hours=15, minutes=30))
+    return d.groupby(close_time).agg({"open": "first", "high": "max", "low": "min", "close": "last"})

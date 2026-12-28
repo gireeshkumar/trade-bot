@@ -134,8 +134,8 @@ python -m backtest.options_data           # downloads NSE files into data/, abou
 python -m backtest.option_selling_report  # first run also downloads three other indices, about 15 minutes
 ```
 
-Result: the expiry-eve trend spread made PF 1.51 after costs on Nifty (410 trades), 1.30 on Bank,
-Fin and Midcap Nifty, but only 1.03 on their days that did not overlap a Nifty trade. Worth paper
+Result: the expiry-eve trend spread made PF 1.46 after costs on Nifty (410 trades), 1.30 on Bank,
+Fin and Midcap Nifty, but only 0.94 on their days that did not overlap a Nifty trade. Worth paper
 trading, not yet proven.
 
 ### Deep review (24 Dec 2026)
@@ -144,3 +144,19 @@ trading, not yet proven.
 Stops, a volatility filter, a trend-agreement filter and other strikes did not beat the expiry-eve
 rules on both Nifty and the other indices. A monthly put-spread ladder is nearly uncorrelated with
 it (0.09) and lifts the combined Sharpe from about 1.0 to about 1.5 in the backtest.
+
+## Paper trading the Expiry-Eve Trend Spread
+
+`tradebot/paper.py` reads live Dhan prices and writes a paper ledger. It has no order code at all.
+
+```
+export DHAN_CLIENT_ID=...  DHAN_ACCESS_TOKEN=...      # token lasts about 24 hours
+python -m tradebot.paper entry --dry-run   # show today's trade without saving
+python -m tradebot.paper entry             # 3:00-3:25 PM IST on the session before Nifty expiry
+python -m tradebot.paper settle            # after the expiry day's close (uses NSE's official close)
+python -m tradebot.paper show
+```
+
+Fills are pessimistic: the sold option at the bid, the bought option at the ask. The ledger is
+`/mnt/project-files/paper-trading/ledger.jsonl` (override with `TRADEBOT_PAPER_LEDGER`).
+The entry-day check counts weekdays only, so pass `--force` when a holiday moves the expiry eve.

@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from tradebot.indicators import atr, ut_bot_stop
+from tradebot.indicators import atr, session_bars, ut_bot_stop
 from .data import RAW_DIR, load_1min
 from .options_data import INDEX, OPTIONS
 
@@ -116,11 +116,16 @@ def daily_signals(df1: pd.DataFrame, sessions: pd.DatetimeIndex) -> pd.DataFrame
     d = d[(d.index.time >= pd.Timestamp("09:15").time()) & (d.index.time < pd.Timestamp("15:30").time())]
     out = pd.DataFrame(index=sessions)
     agg = {"open": "first", "high": "max", "low": "min", "close": "last"}
-    for name, rule in [("ut15", "15min"), ("ut75", "75min")]:
-        b = d.resample(rule, origin="start_day", offset="15min", label="right", closed="left").agg(agg).dropna()
+    for name, n in [("ut15", 15), ("ut75", 75)]:
+        b = session_bars(d, n)
         st = pd.Series(np.sign(b["close"] - ut_bot_stop(b["close"], atr(b, 10), 3.0)), index=b.index)
         st = st[st.index.time <= pd.Timestamp("15:00").time()]
         out[name] = st.groupby(st.index.normalize()).last().reindex(sessions)
+        if n == 75:  # as first run: candle boundaries sliding 15 minutes a day (see session_bars)
+            b = d.resample("75min", origin="start_day", offset="15min", label="right", closed="left").agg(agg).dropna()
+            st = pd.Series(np.sign(b["close"] - ut_bot_stop(b["close"], atr(b, 10), 3.0)), index=b.index)
+            st = st[st.index.time <= pd.Timestamp("15:00").time()]
+            out["ut75_sliding"] = st.groupby(st.index.normalize()).last().reindex(sessions)
     # Daily bars that end at 15:00: from 15:00 yesterday to 15:00 today
     lab = d.index.normalize()
     late = d.index.time >= pd.Timestamp("15:00").time()
