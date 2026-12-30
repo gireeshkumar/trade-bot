@@ -1,0 +1,29 @@
+{
+ "reprice_check": {
+  "checked": 2592,
+  "median_error": -1.07,
+  "median_abs": 1.57,
+  "p95_abs": 5.0
+ },
+ "today": 25223.85,
+ "plain": {
+  "priced": "6295/6301",
+  "same_strike_%": 73,
+  "avg_premium": 98
+ },
+ "careful": {
+  "priced": "807/807",
+  "same_strike_%": 40,
+  "avg_premium": 97
+ },
+ "best_fut": {
+  "priced": "215/215",
+  "same_strike_%": 28,
+  "avg_premium": 105
+ },
+ "best_opt": {
+  "priced": "318/318",
+  "same_strike_%": 28,
+  "avg_premium": 104
+ }
+}

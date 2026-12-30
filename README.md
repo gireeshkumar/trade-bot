@@ -160,3 +160,9 @@ python -m tradebot.paper show
 Fills are pessimistic: the sold option at the bid, the bought option at the ask. The ledger is
 `/mnt/project-files/paper-trading/ledger.jsonl` (override with `TRADEBOT_PAPER_LEDGER`).
 The entry-day check counts weekdays only, so pass `--force` when a holiday moves the expiry eve.
+
+## Buy support, sell resistance: NO-GO
+
+Intraday range trading on Nifty, 288 versions chosen on 2017-2022, four finalists run once on 2023-2026.
+About zero before costs and a loss after them, as futures and as bought options:
+[docs/range_trading_results.md](docs/range_trading_results.md).
